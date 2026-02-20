@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Importar Cardápio GOAT</title>
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:#0f0e0c; color:#f0ead8; font-family:'Segoe UI',sans-serif;
+    display:flex; align-items:center; justify-content:center; min-height:100vh; padding:24px; }
+  .card { background:#1a1814; border:1px solid #2e2b24; border-radius:20px; padding:40px;
+    max-width:540px; width:100%; text-align:center; }
+  .icon { font-size:52px; display:block; margin-bottom:16px; }
+  h1 { font-size:22px; color:#e8a020; margin-bottom:8px; }
+  p  { font-size:14px; color:#9e9580; line-height:1.6; margin-bottom:20px; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:24px; }
+  .stat { background:#111009; border:1px solid #2e2b24; border-radius:12px; padding:14px; }
+  .stat .n { font-size:28px; font-weight:800; color:#e8a020; }
+  .stat .l { font-size:11px; color:#635e52; margin-top:3px; }
+  .url-row { margin-bottom:20px; }
+  .url-row label { display:block; font-size:12px; color:#635e52; text-align:left; margin-bottom:6px; }
+  .url-row input { width:100%; padding:10px 14px; background:#111009; border:1px solid #2e2b24;
+    border-radius:10px; color:#f0ead8; font-size:14px; outline:none; }
+  .url-row input:focus { border-color:#e8a020; }
+  .url-row input::placeholder { color:#635e52; }
+  button { width:100%; padding:16px; border-radius:14px; border:none; background:#e8a020;
+    color:#0f0e0c; font-size:16px; font-weight:800; cursor:pointer; transition:all .2s; }
+  button:hover { background:#f5c842; transform:translateY(-1px); }
+  button:disabled { background:#2e2b24; color:#635e52; transform:none; cursor:default; }
+  .progress { display:none; margin-top:16px; background:#111009; border-radius:10px; overflow:hidden; height:8px; }
+  .progress-bar { height:100%; background:#e8a020; width:0%; transition:width .3s; }
+  .log { display:none; margin-top:16px; background:#0a0a08; border:1px solid #2e2b24;
+    border-radius:10px; padding:12px; font-size:12px; color:#635e52; text-align:left;
+    max-height:160px; overflow-y:auto; line-height:1.8; }
+  .success { display:none; margin-top:20px; background:#1a3a1f; border:1px solid #4caf7a;
+    border-radius:12px; padding:16px; font-size:14px; color:#4caf7a; line-height:1.6; }
+  .error-box { display:none; margin-top:16px; background:#3a1a1a; border:1px solid #cf5050;
+    border-radius:12px; padding:16px; font-size:13px; color:#cf5050; }
+  .warn { margin-top:16px; font-size:12px; color:#635e52; }
+  .mode-tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:20px; }
+  .tab { padding:10px; border-radius:10px; border:1px solid #2e2b24; background:#111009;
+    cursor:pointer; font-size:13px; color:#9e9580; transition:all .15s; }
+  .tab.active { border-color:#e8a020; color:#e8a020; background:#1a1a0a; }
+</style>
+</head>
+<body>
+<div class="card">
+  <span class="icon">🐐</span>
+  <h1>Importar Cardápio GOAT</h1>
+  <p>14 categorias · 93 produtos<br>Sem imagens — adicione fotos reais pelo painel Admin depois.</p>
+
+  <div class="stats">
+    <div class="stat"><div class="n">14</div><div class="l">Categorias</div></div>
+    <div class="stat"><div class="n">93</div><div class="l">Produtos</div></div>
+    <div class="stat"><div class="n">0</div><div class="l">Imagens</div></div>
+  </div>
+
+  <div class="mode-tabs">
+    <div class="tab active" id="tab-api" onclick="setMode('api')">🌐 Servidor (API)</div>
+    <div class="tab" id="tab-local" onclick="setMode('local')">💾 Local (localStorage)</div>
+  </div>
+
+  <div id="api-section">
+    <div class="url-row">
+      <label>URL base da API (ex: https://cardapiogoat.vemviverlumiar.com)</label>
+      <input type="url" id="api-url" placeholder="https://cardapiogoat.vemviverlumiar.com"
+        value="https://cardapiogoat.vemviverlumiar.com">
+    </div>
+  </div>
+
+  <button id="btn" onclick="importar()">⚡ Importar Cardápio</button>
+
+  <div class="progress" id="progress"><div class="progress-bar" id="progress-bar"></div></div>
+  <div class="log" id="log"></div>
+
+  <div class="success" id="ok">
+    ✅ <strong>Importado com sucesso!</strong><br>
+    Todos os produtos e categorias foram criados.<br>
+    Acesse o painel Admin para adicionar fotos e ajustar preços.<br><br>
+    <em style="color:#635e52;">Dica: use a aba <code>#admin</code> no cardápio para gerenciar.</em>
+  </div>
+  <div class="error-box" id="err"></div>
+
+  <div class="warn">⚠️ Esta ação apaga os dados existentes e reimporta tudo.</div>
+</div>
+
+<script>
+let mode = 'api';
+function setMode(m) {
+  mode = m;
+  document.getElementById('tab-api').classList.toggle('active', m==='api');
+  document.getElementById('tab-local').classList.toggle('active', m==='local');
+  document.getElementById('api-section').style.display = m==='api' ? 'block' : 'none';
+}
+
+
+<script>
+const DB = {"config":{"storeName":"Dragon Sushi","storePhone":"","manychatApiKey":"","manychatFlowClientId":"","manychatFlowStoreId":"","zApiInstanceId":"","zApiToken":"","messageClient":"Olá {{nome}}! ✅ Seu pedido foi recebido!\n\n📋 *Resumo:*\n{{itens}}\n\n💰 *Total: R$ {{total}}*\n\nEm breve confirmaremos. Obrigado! 🙏","messageStore":"🔔 *NOVO PEDIDO!*\n\n👤 {{nome}}\n📱 {{whatsapp}}\n\n📋 *Itens:*\n{{itens}}\n\n💰 *Total: R$ {{total}}*\n🕐 {{hora}}"},"categories":[{"id":1,"name":"Promoções do Dia","emoji":"🤩","order":1},{"id":2,"name":"Especiais Dragon","emoji":"🐉","order":2},{"id":3,"name":"Poke","emoji":"🥣","order":3},{"id":4,"name":"Combinados","emoji":"🍱","order":4},{"id":5,"name":"Entradas","emoji":"🥗","order":5},{"id":6,"name":"Niguiris","emoji":"🍣","order":6},{"id":7,"name":"Hots","emoji":"🔥","order":7},{"id":8,"name":"Temakis","emoji":"🌯","order":8},{"id":9,"name":"Sashimi","emoji":"🥡","order":9},{"id":10,"name":"Joe (Trouxinha)","emoji":"🎎","order":10},{"id":11,"name":"Uramaki","emoji":"🍙","order":11},{"id":12,"name":"Hossomaki","emoji":"🍚","order":12},{"id":13,"name":"Sobremesas","emoji":"🍌","order":13},{"id":14,"name":"Bebidas","emoji":"🥤","order":14}],"products":[{"id":1,"categoryId":1,"name":"Combo Rodízio Dragon","description":"20 sushis variados, 20 hots variados, 1 harumaki queijo ou salmão, 1 harumaki doce, 1 porção yakisoba 400g","price":99.0,"image":"","available":true,"order":1},{"id":2,"categoryId":1,"name":"Combo Hot Mix","description":"Hot Philadelphia, hot salmão skin, hot kani, hot tuna (atum) — na compra do combo","price":25.0,"image":"","available":true,"order":2},{"id":3,"categoryId":2,"name":"Hot Invertido (10 pçs)","description":"Salmão empanado na farinha panko, cream cheese e cebolinha, enrolado como uramaki (arroz por fora)","price":29.9,"image":"","available":true,"order":1},{"id":4,"categoryId":2,"name":"Sushi no Copo 400ml","description":"Arroz, cream cheese, salmão, kani, cebolinha, gergelim torrado, pimenta bolinho, geleia de abacaxi com pimenta. Acompanha hashi, shoyo, teriyaki, gengibre e wasabi","price":39.9,"image":"","available":true,"order":2},{"id":5,"categoryId":2,"name":"Hot Salmão Balls (10 unid.)","description":"Bolinhas de salmão, cream cheese, cebolinha e arroz","price":35.0,"image":"","available":true,"order":3},{"id":6,"categoryId":2,"name":"Sushi Burguer Grande","description":"Hambúrguer de sushi — recheio tradicional ou picante","price":49.9,"image":"","available":true,"order":4},{"id":7,"categoryId":2,"name":"Big Hot","description":"Hot Philadelphia cortado ao meio e recheado com salmão cru, cream cheese, cebolinha, crispe de alho poró ou batata doce, gergelim e molho teriaki","price":42.9,"image":"","available":true,"order":5},{"id":8,"categoryId":2,"name":"Pizza Sushi","description":"Massa de arroz empanada com panko e frita, recheio de salmão, cream cheese, cebolinha, gergelim e molho tarê","price":39.9,"image":"","available":true,"order":6},{"id":9,"categoryId":2,"name":"Big Temaki Hot","description":"Temaki hot cortado ao meio e recheado com salmão cru, pastinha de salmão ou pastinha de salmão skin lemon","price":39.9,"image":"","available":true,"order":7},{"id":10,"categoryId":3,"name":"Poke Dragon Grande","description":"Arroz, salmão, sunomono, manga, cenoura ralada, kani, chips de batata doce, cream cheese e gergelim torrado","price":49.9,"image":"","available":true,"order":1},{"id":11,"categoryId":4,"name":"Combinado 36 Peças","description":"12 hossomaki Califórnia, 12 hossomaki skin lemon, 12 hossomaki Philadelphia","price":65.0,"image":"","available":true,"order":1},{"id":12,"categoryId":4,"name":"Combo Dragon","description":"4 sashimis, 2 Joe Philadelphia, 2 niguiri salmão, 2 niguiri salmão skin, 6 hossomaki Philadelphia, 6 hots Philadelphia","price":69.9,"image":"","available":true,"order":2},{"id":13,"categoryId":4,"name":"Combo Uno","description":"1 temaki salmão, 6 hossomaki Philadelphia, 6 hossomaki skin lemon, 12 hot Philadelphia","price":65.0,"image":"","available":true,"order":3},{"id":14,"categoryId":4,"name":"Combo 6 Mix","description":"5 Joe, 3 niguiri skin, 10 uramaki Philadelphia, 12 hot Philadelphia","price":73.9,"image":"","available":true,"order":4},{"id":15,"categoryId":4,"name":"Combinado 6x6 Mix","description":"6 hossomaki Califórnia, 6 skin, 6 Philadelphia, 6 hot skin lemon, 6 hot tuna, 6 hot Philadelphia","price":74.9,"image":"","available":true,"order":5},{"id":16,"categoryId":4,"name":"Combo Hot's Duo","description":"1 temaki hot Philadelphia, 12 hot Philadelphia, 12 hot skin","price":74.9,"image":"","available":true,"order":6},{"id":17,"categoryId":4,"name":"Combo 9","description":"1 temaki Philadelphia, 1 temaki hot Philadelphia, 10 uramaki Philadelphia, 2 latas de refrigerante","price":89.9,"image":"","available":true,"order":7},{"id":18,"categoryId":4,"name":"Combo 7 Mix","description":"1 temaki Philadelphia, 1 temaki salmão skin, 5 Joe Philadelphia, 3 niguiri salmão, 3 niguiri skin, 10 uramaki Philadelphia, 6 hot skin, 6 hot Philadelphia","price":129.9,"image":"","available":true,"order":8},{"id":19,"categoryId":4,"name":"Combo para 2 — Nº1","description":"20 Joe Philadelphia, 2 temaki salmão, 10 uramaki Philadelphia","price":139.9,"image":"","available":true,"order":9},{"id":20,"categoryId":4,"name":"Combo para 2 — Nº2","description":"2 temaki hot, 12 hot Philadelphia, 12 hot skin, 12 hot kani","price":139.9,"image":"","available":true,"order":10},{"id":21,"categoryId":4,"name":"Combo para 2 — Nº3","description":"10 Joe Philadelphia, 10 sashimis salmão, 2 temakis, 12 hot Philadelphia","price":149.9,"image":"","available":true,"order":11},{"id":22,"categoryId":4,"name":"Combo para 2 — Nº4","description":"10 Joe, 5 sashimis, 2 temaki, 24 hots Philadelphia","price":149.9,"image":"","available":true,"order":12},{"id":23,"categoryId":4,"name":"Combo para 2 — Nº5","description":"10 Joe Philadelphia, 6 niguiris variados, 5 sashimis salmão, 5 uramaki skin, 5 uramaki Califórnia, 10 uramaki Philadelphia, 12 hot Philadelphia","price":159.9,"image":"","available":true,"order":13},{"id":24,"categoryId":4,"name":"Combo para 2 — Nº6","description":"10 Joe Philadelphia, 5 sashimis salmão, 4 niguiris variados, 10 uramaki Philadelphia, 5 uramaki skin lemon, 5 uramaki Califórnia, 12 hot Philadelphia","price":155.0,"image":"","available":true,"order":14},{"id":25,"categoryId":4,"name":"Combo para 2 — Nº7","description":"2 temaki hot, 24 hots, 10 uramaki Philadelphia, 5 uramaki skin, 5 uramaki Califórnia","price":149.9,"image":"","available":true,"order":15},{"id":26,"categoryId":4,"name":"Combo para 2 — Nº8","description":"20 Joe Philadelphia, 5 sashimis, 10 uramaki Philadelphia, 5 uramaki skin, 5 uramaki Califórnia, 12 hot Philadelphia","price":159.9,"image":"","available":true,"order":16},{"id":27,"categoryId":5,"name":"Sunomono Simples","description":"Salada japonesa de pepino e gergelim torrado","price":15.9,"image":"","available":true,"order":1},{"id":28,"categoryId":5,"name":"Sunomono de Kani","description":"Salada japonesa com pepino, kani e gergelim torrado","price":17.9,"image":"","available":true,"order":2},{"id":29,"categoryId":5,"name":"Sunomono de Salmão e Kani","description":"Salada japonesa de pepino, salmão cru e gergelim torrado","price":19.9,"image":"","available":true,"order":3},{"id":30,"categoryId":5,"name":"Tataki de Salmão","description":"Salmão, gengibre, cebolinha e tempero do Chef","price":30.0,"image":"","available":true,"order":4},{"id":31,"categoryId":6,"name":"Niguiri Kani (2 unid.)","description":"","price":5.0,"image":"","available":true,"order":1},{"id":32,"categoryId":6,"name":"Niguiri Peixe Branco (2 unid.)","description":"","price":5.5,"image":"","available":true,"order":2},{"id":33,"categoryId":6,"name":"Niguiri Salmão Skin (2 unid.)","description":"","price":5.0,"image":"","available":true,"order":3},{"id":34,"categoryId":6,"name":"Niguiri Salmão (2 unid.)","description":"","price":6.5,"image":"","available":true,"order":4},{"id":35,"categoryId":6,"name":"Niguiri Ebi — Camarão (2 unid.)","description":"","price":6.5,"image":"","available":true,"order":5},{"id":36,"categoryId":6,"name":"Niguiri Salmão Maçaricado (2 unid.)","description":"","price":7.5,"image":"","available":true,"order":6},{"id":37,"categoryId":7,"name":"Temaki Hot Salmão (12 pçs)","description":"Temaki empanado na panko","price":35.0,"image":"","available":true,"order":1},{"id":38,"categoryId":7,"name":"Hot Philadelphia (12 pçs)","description":"Salmão, cream cheese e cebolinha, empanado na farinha panko","price":29.9,"image":"","available":true,"order":2},{"id":39,"categoryId":7,"name":"Hot Kani (12 pçs)","description":"Kani, cream cheese e cebolinha, empanado na farinha panko","price":25.5,"image":"","available":true,"order":3},{"id":40,"categoryId":7,"name":"Hot Salmão Skin (12 pçs)","description":"Pele de salmão grelhada, cream cheese, empanado na farinha panko","price":24.5,"image":"","available":true,"order":4},{"id":41,"categoryId":7,"name":"Hot Tuna (12 pçs)","description":"Pastinha de atum cozido com cream cheese e cebolinha","price":27.9,"image":"","available":true,"order":5},{"id":42,"categoryId":7,"name":"Hot Holl (10 pçs)","description":"Massa de harumaki, salmão, cream cheese e cebolinha","price":29.9,"image":"","available":true,"order":6},{"id":43,"categoryId":7,"name":"Hot Ebi — Camarão (12 pçs)","description":"Camarão empanado, cream cheese e alface, empanado na farinha panko","price":32.9,"image":"","available":true,"order":7},{"id":44,"categoryId":8,"name":"Temaki Dragon","description":"Salmão, kani, manga e cream cheese","price":29.9,"image":"","available":true,"order":1},{"id":45,"categoryId":8,"name":"Temaki Philadelphia","description":"Salmão, cream cheese e cebolinha","price":27.9,"image":"","available":true,"order":2},{"id":46,"categoryId":8,"name":"Temaki Atum / Tuna","description":"Pastinha de atum cozido com cream cheese e cebolinha","price":26.9,"image":"","available":true,"order":3},{"id":47,"categoryId":8,"name":"Temaki Salmão Skin","description":"Pele de salmão grelhado, pepino e cream cheese","price":25.9,"image":"","available":true,"order":4},{"id":48,"categoryId":8,"name":"Temaki Ebi","description":"Camarão empanado e cream cheese","price":32.9,"image":"","available":true,"order":5},{"id":49,"categoryId":8,"name":"Temaki Califórnia","description":"Kani recheado com manga, pepino e gergelim torrado","price":19.9,"image":"","available":true,"order":6},{"id":50,"categoryId":8,"name":"Temaki Salmão Grelhado","description":"Kani com recheio de salmão grelhado, cream cheese e cebolinha","price":29.9,"image":"","available":true,"order":7},{"id":51,"categoryId":9,"name":"Sashimi de Peixe Branco (10 pçs)","description":"","price":32.9,"image":"","available":true,"order":1},{"id":52,"categoryId":9,"name":"Sashimi de Atum (10 pçs)","description":"","price":34.9,"image":"","available":true,"order":2},{"id":53,"categoryId":9,"name":"Sashimi de Salmão (10 pçs)","description":"","price":43.9,"image":"","available":true,"order":3},{"id":54,"categoryId":9,"name":"Sashimi de Hadock (10 pçs)","description":"","price":45.9,"image":"","available":true,"order":4},{"id":55,"categoryId":9,"name":"Salmão Maçaricado (10 pçs)","description":"Sashimis de salmão maçaricado, finalizado com molho, cebolinha fresca e gergelim torrado","price":46.9,"image":"","available":true,"order":5},{"id":56,"categoryId":10,"name":"Joe Philadelphia (10 pçs)","description":"Arroz, salmão, cream cheese e cebolinha","price":35.9,"image":"","available":true,"order":1},{"id":57,"categoryId":10,"name":"Joe Philadelphia Sem Arroz (10 pçs)","description":"Cream cheese, salmão, cebolinha, gergelim torrado e tarê","price":37.9,"image":"","available":true,"order":2},{"id":58,"categoryId":10,"name":"Joe com Patê de Salmão (10 pçs)","description":"Arroz, salmão, patê de salmão cozido e cebolinha","price":39.9,"image":"","available":true,"order":3},{"id":59,"categoryId":10,"name":"Joe Chilly — Pimenta (10 pçs)","description":"Arroz, salmão, cream cheese, geleia de pimenta, pimenta biquinho","price":39.9,"image":"","available":true,"order":4},{"id":60,"categoryId":10,"name":"Joe Ebi — Camarão (10 pçs)","description":"Arroz, salmão, cream cheese e 1 camarão sobre o Joe","price":42.9,"image":"","available":true,"order":5},{"id":61,"categoryId":10,"name":"Joe Hadock — Peixe Defumado (10 pçs)","description":"Arroz, salmão, cream cheese, geleia de pimenta e hadock","price":39.9,"image":"","available":true,"order":6},{"id":62,"categoryId":10,"name":"Joe Maçaricado (10 pçs)","description":"Arroz enrolado em tira de salmão, coberto com cream cheese e cebolinha, maçaricado com molho agridoce","price":39.9,"image":"","available":true,"order":7},{"id":63,"categoryId":10,"name":"Joe Especial do Chef (10 pçs)","description":"Joe com arroz, salmão, cream cheese, ovas de tobiko e molho agridoce de pimenta e cebolinha","price":49.9,"image":"","available":true,"order":8},{"id":64,"categoryId":10,"name":"Joe Morango (10 pçs)","description":"Goiabada, cream cheese e morango","price":29.9,"image":"","available":true,"order":9},{"id":65,"categoryId":11,"name":"Uramaki Califórnia (10 pçs)","description":"Pepino, manga e kani","price":19.9,"image":"","available":true,"order":1},{"id":66,"categoryId":11,"name":"Uramaki Salmão Skin (10 pçs)","description":"Pele de salmão grelhado, pepino e cream cheese","price":22.9,"image":"","available":true,"order":2},{"id":67,"categoryId":11,"name":"Uramaki Vegan (10 pçs)","description":"Consultar disponibilidades","price":23.9,"image":"","available":true,"order":3},{"id":68,"categoryId":11,"name":"Uramaki Alaska (10 pçs)","description":"Pastinha de atum com cream cheese e alface","price":24.9,"image":"","available":true,"order":4},{"id":69,"categoryId":11,"name":"Uramaki Philadelphia (10 pçs)","description":"Salmão, cream cheese e cebolinha","price":25.9,"image":"","available":true,"order":5},{"id":70,"categoryId":11,"name":"Uramaki Tropical (10 pçs)","description":"Arroz, cream cheese e frutas","price":23.9,"image":"","available":true,"order":6},{"id":71,"categoryId":11,"name":"Uramaki Pastinha de Salmão (10 pçs)","description":"","price":27.9,"image":"","available":true,"order":7},{"id":72,"categoryId":11,"name":"Uramaki Dragon (10 pçs)","description":"Salmão, kani, manga e gergelim torrado","price":29.9,"image":"","available":true,"order":8},{"id":73,"categoryId":11,"name":"Uramaki Ebi Furai — Camarão (10 pçs)","description":"Camarão empanado, alface e cream cheese","price":28.9,"image":"","available":true,"order":9},{"id":74,"categoryId":11,"name":"URA Philadelphia Especial (10 pçs)","description":"Salmão, cream cheese, cebolinha com camada de filé de salmão","price":34.9,"image":"","available":true,"order":10},{"id":75,"categoryId":12,"name":"Hossomaki Califórnia (12 pçs)","description":"Pepino, manga e kani","price":19.9,"image":"","available":true,"order":1},{"id":76,"categoryId":12,"name":"Hossomaki Vegan (12 pçs)","description":"Consultar sabores","price":23.9,"image":"","available":true,"order":2},{"id":77,"categoryId":12,"name":"Hossomaki Salmão Skin (12 pçs)","description":"Pele de salmão grelhado, pepino e cream cheese","price":24.9,"image":"","available":true,"order":3},{"id":78,"categoryId":12,"name":"Hossomaki Philadelphia (12 pçs)","description":"Salmão, cream cheese e cebolinha","price":27.9,"image":"","available":true,"order":4},{"id":79,"categoryId":12,"name":"Hossomaki Tropical (12 pçs)","description":"Arroz, cream cheese e frutas","price":24.9,"image":"","available":true,"order":5},{"id":80,"categoryId":12,"name":"Hossomaki Pastinha de Salmão (12 pçs)","description":"Pastinha de salmão cozido com cream cheese e cebolinha","price":28.9,"image":"","available":true,"order":6},{"id":81,"categoryId":12,"name":"Hossomaki Ebi Furai — Camarão (12 pçs)","description":"Camarão empanado, alface e cream cheese","price":28.9,"image":"","available":true,"order":7},{"id":82,"categoryId":12,"name":"Hossomaki Dragon (12 pçs)","description":"Salmão, kani e manga","price":27.9,"image":"","available":true,"order":8},{"id":83,"categoryId":12,"name":"Hossomaki Alaska — Atum (12 pçs)","description":"Pastinha de atum com cream cheese e alface","price":24.9,"image":"","available":true,"order":9},{"id":84,"categoryId":13,"name":"Banana Holl","description":"Banana com doce de leite feito na massa de harumaki, frito","price":14.0,"image":"","available":true,"order":1},{"id":85,"categoryId":13,"name":"Harumaki Doce (4 unid.)","description":"Sabores: Romeu e Julieta ou doce de leite","price":24.0,"image":"","available":true,"order":2},{"id":86,"categoryId":13,"name":"Banana Hot com Doce de Leite (12 pçs)","description":"Banana empanada e frita, cortada em 12 peças com pingos de doce de leite","price":29.9,"image":"","available":true,"order":3},{"id":87,"categoryId":14,"name":"Refrigerante Lata","description":"Coca-Cola, Fanta Uva, Fanta Laranja, Soda Limonada","price":7.0,"image":"","available":true,"order":1},{"id":88,"categoryId":14,"name":"Água sem/com gás","description":"","price":3.0,"image":"","available":true,"order":2},{"id":89,"categoryId":14,"name":"Mate","description":"","price":5.0,"image":"","available":true,"order":3},{"id":90,"categoryId":14,"name":"Cerveja Spaten Longneck","description":"","price":10.0,"image":"","available":true,"order":4},{"id":91,"categoryId":14,"name":"Coca-Cola 600ml","description":"Comum ou zero","price":10.0,"image":"","available":true,"order":5},{"id":92,"categoryId":14,"name":"Guaraná Antártica 1L","description":"","price":12.0,"image":"","available":true,"order":6},{"id":93,"categoryId":14,"name":"Suco Del Valle","description":"Consultar sabores","price":8.0,"image":"","available":true,"order":7}],"orders":[]};
+
+let mode = 'api';
+function setMode(m) {
+  mode = m;
+  document.getElementById('tab-api').classList.toggle('active', m==='api');
+  document.getElementById('tab-local').classList.toggle('active', m==='local');
+  document.getElementById('api-section').style.display = m==='api' ? 'block' : 'none';
+}
+
+function addLog(msg) {
+  const el = document.getElementById('log');
+  el.style.display = 'block';
+  el.innerHTML += msg + '<br>';
+  el.scrollTop = el.scrollHeight;
+}
+
+function setProgress(pct) {
+  document.getElementById('progress').style.display = 'block';
+  document.getElementById('progress-bar').style.width = pct + '%';
+}
+
+async function importar() {
+  const btn = document.getElementById('btn');
+  btn.disabled = true; btn.textContent = '⏳ Importando...';
+  document.getElementById('ok').style.display = 'none';
+  document.getElementById('err').style.display = 'none';
+  document.getElementById('log').innerHTML = '';
+
+  try {
+    if (mode === 'local') {
+      localStorage.setItem('localdb', JSON.stringify(DB));
+      addLog('✅ Dados salvos no localStorage');
+      showSuccess();
+    } else {
+      await importViaApi();
+    }
+  } catch(e) {
+    showError('Erro: ' + e.message);
+    btn.disabled = false; btn.textContent = '⚡ Importar Cardápio';
+  }
+}
+
+async function importViaApi() {
+  const base = (document.getElementById('api-url').value || '').replace(/\/$/, '');
+  if (!base) throw new Error('URL da API não informada');
+
+  const total = DB.categories.length + DB.products.length + 1;
+  let done = 0;
+
+  // 1. Save config
+  addLog('⚙️ Salvando configurações...');
+  const cfgResp = await fetch(base + '/api/config', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(DB.config)
+  });
+  if (!cfgResp.ok) throw new Error('Erro ao salvar config: ' + cfgResp.status);
+  done++; setProgress(Math.round(done/total*100));
+
+  // 2. Clear existing categories via GET then DELETE each
+  addLog('🗑️ Limpando categorias existentes...');
+  try {
+    const existing = await (await fetch(base + '/api/categories')).json();
+    for (const c of existing) {
+      await fetch(base + '/api/categories/' + c.id, { method: 'DELETE' });
+    }
+  } catch(e) { addLog('⚠️ Não foi possível limpar categorias: ' + e.message); }
+
+  // 3. Create categories
+  addLog('📂 Criando ' + DB.categories.length + ' categorias...');
+  const catMap = {};
+  for (const cat of DB.categories) {
+    const r = await fetch(base + '/api/categories', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(cat)
+    });
+    if (!r.ok) throw new Error('Erro categoria ' + cat.name + ': ' + r.status);
+    const created = await r.json();
+    catMap[cat.id] = created.id;
+    done++; setProgress(Math.round(done/total*100));
+    addLog('  ✅ ' + cat.emoji + ' ' + cat.name);
+  }
+
+  // 4. Clear existing products
+  addLog('🗑️ Limpando produtos existentes...');
+  try {
+    const existing = await (await fetch(base + '/api/products')).json();
+    for (const p of existing) {
+      await fetch(base + '/api/products/' + p.id, { method: 'DELETE' });
+    }
+  } catch(e) { addLog('⚠️ Não foi possível limpar produtos: ' + e.message); }
+
+  // 5. Create products (batch, 5 concurrent)
+  addLog('🍱 Criando ' + DB.products.length + ' produtos...');
+  const batchSize = 5;
+  for (let i = 0; i < DB.products.length; i += batchSize) {
+    const batch = DB.products.slice(i, i + batchSize);
+    await Promise.all(batch.map(async (p) => {
+      const payload = { ...p, categoryId: catMap[p.categoryId] || p.categoryId };
+      const r = await fetch(base + '/api/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!r.ok) throw new Error('Erro produto ' + p.name + ': ' + r.status);
+      done++; setProgress(Math.round(done/total*100));
+    }));
+    addLog('  ✅ ' + Math.min(i + batchSize, DB.products.length) + '/' + DB.products.length + ' produtos');
+  }
+
+  showSuccess();
+}
+
+function showSuccess() {
+  setProgress(100);
+  document.getElementById('ok').style.display = 'block';
+  const btn = document.getElementById('btn');
+  btn.disabled = false; btn.textContent = '✅ Importado!';
+}
+
+function showError(msg) {
+  const el = document.getElementById('err');
+  el.style.display = 'block';
+  el.textContent = msg;
+}
+</script>
+</body>
+</html>
